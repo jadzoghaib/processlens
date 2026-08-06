@@ -20,7 +20,7 @@ The dark categorical palette (`#4c86e8 · #17a88c · #bd8226 · #b06fe0`) was **
 ## Architecture
 
 ```
-etl/etl.py (pandas, one pass over the 527 MB CSV)
+etl/etl.py (pandas, one pass over the 527 MB event log)
         ▼
 web/public/artifacts/*.json     ← compact precomputed analytics
         ▼
@@ -35,7 +35,9 @@ All analytics are computed once in the ETL; the browser only renders. The repo i
 
 ```bash
 # analytics (optional — artifacts ship in the repo)
-#   data: https://data.4tu.nl/articles/dataset/BPI_Challenge_2019/12715853 → etl/data/
+# event log, gzipped to 41 MB from 527 MB (pandas reads .gz directly):
+gh release download dataset-v1 -R jadzoghaib/processlens -D etl/data
+#   or the raw CSV: https://data.4tu.nl/articles/dataset/BPI_Challenge_2019/12715853
 cd etl && uv sync && uv run python etl.py
 
 # app
@@ -53,4 +55,4 @@ Full metric definitions: [METHODOLOGY.md](METHODOLOGY.md)
 
 ## Data & attribution
 
-BPI Challenge 2019, Eindhoven University of Technology, 4TU.ResearchData ([dataset](https://data.4tu.nl/articles/dataset/BPI_Challenge_2019/12715853), doi:10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1). Raw CSV not committed.
+BPI Challenge 2019, Eindhoven University of Technology, 4TU.ResearchData ([dataset](https://data.4tu.nl/articles/dataset/BPI_Challenge_2019/12715853), doi:10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1). The log is not committed to git — it is published gzipped (41 MB) as the [`dataset-v1`](https://github.com/jadzoghaib/processlens/releases/tag/dataset-v1) release asset, so clones stay light while the pipeline stays reproducible.

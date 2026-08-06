@@ -19,7 +19,7 @@ Design notes:
   weighs delay by money at stake, not just case count.
 
 Usage (from etl/):  uv run python etl.py
-Input:  etl/data/BPI_Challenge_2019.csv  (download separately — see README)
+Input:  etl/data/BPI_Challenge_2019.csv[.gz]  (download separately — see README)
 Output: web/public/artifacts/*.json      (picked up by dev server and site build)
 """
 import json
@@ -32,7 +32,14 @@ import pandas as pd
 # React app in dev AND copied verbatim into docs/ by `npm run build:site`).
 # Never write to docs/ directly — the web build empties that folder.
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "etl" / "data" / "BPI_Challenge_2019.csv"
+DATA_DIR = ROOT / "etl" / "data"
+# The release ships the log gzipped (41 MB vs 527 MB). pandas decompresses on
+# read, so either form works unchanged — prefer whichever is present.
+DATA = next(
+    (p for p in (DATA_DIR / "BPI_Challenge_2019.csv.gz",
+                 DATA_DIR / "BPI_Challenge_2019.csv") if p.exists()),
+    DATA_DIR / "BPI_Challenge_2019.csv.gz",
+)
 OUT = ROOT / "web" / "public" / "artifacts"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -72,6 +79,13 @@ WIN_HI = pd.Timestamp("2019-12-31")
 
 
 def load() -> pd.DataFrame:
+    if not DATA.exists():
+        raise SystemExit(
+            f"event log not found in {DATA_DIR}\n"
+            "  fetch it:  gh release download dataset-v1 "
+            "-R jadzoghaib/processlens -D etl/data\n"
+            "  or the raw CSV: "
+            "https://data.4tu.nl/articles/dataset/BPI_Challenge_2019/12715853")
     print(f"reading {DATA.name} ({DATA.stat().st_size/1e6:.0f} MB)…")
     df = pd.read_csv(
         DATA, usecols=[CASE, ACT, TS, NW] + ATTRS,
