@@ -39,7 +39,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  const go = (s: string) => { setSection(s); window.scrollTo({ top: 0 }); };
+  // Scrolling back to the top is the shell's job, not the store's: the window
+  // never scrolls (the layout is a full-height grid), so only the component
+  // that owns the scroll container can reset it.
+  const go = (s: string) => setSection(s);
 
   return <Ctx.Provider value={{ A, error, cat, setCat, section, go }}>{children}</Ctx.Provider>;
 }

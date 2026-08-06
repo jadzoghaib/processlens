@@ -16,20 +16,25 @@ export function ProcessMap({ dfg, accent }: { dfg: Dfg; accent: string }) {
     const edges = dfg.edges
       .filter(e => names.has(e.from) && names.has(e.to) && e.from !== e.to)
       .slice(0, 26);
-    const NCOL = 7, colW = 196, rowH = 66, NW = 162;
-    const byCol: typeof nodes[] = Array.from({ length: NCOL }, () => []);
-    nodes.forEach(nd => byCol[Math.min(NCOL - 1, Math.round(nd.rank * (NCOL - 1)))].push(nd));
+    const NCOL = 7, colW = 196, rowH = 66;
+    const buckets: typeof nodes[] = Array.from({ length: NCOL }, () => []);
+    nodes.forEach(nd => buckets[
+      Math.min(NCOL - 1, Math.max(0, Math.round(nd.rank * (NCOL - 1))))
+    ].push(nd));
+    // Rank buckets are sparse — every category leaves at least one empty, which
+    // would render as a dead column and pad the SVG. Lay out only what's used.
+    const cols = buckets.filter(col => col.length > 0);
     const pos: Record<string, { x: number; y: number }> = {};
     let maxRows = 1;
-    byCol.forEach((col, ci) => {
+    cols.forEach((col, ci) => {
       col.sort((a, b) => b.freq - a.freq);
       maxRows = Math.max(maxRows, col.length);
       col.forEach((nd, ri) => { pos[nd.activity] = { x: 20 + ci * colW, y: 30 + ri * rowH }; });
     });
     return {
       nodes, edges, pos,
-      W: NCOL * colW + 40, H: 30 + maxRows * rowH + 24,
-      maxFreq: Math.max(...edges.map(e => e.freq), 1), NW,
+      W: Math.max(1, cols.length) * colW + 40, H: 30 + maxRows * rowH + 24,
+      maxFreq: Math.max(...edges.map(e => e.freq), 1),
     };
   }, [dfg]);
 

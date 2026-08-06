@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ProcessLens Studio design tokens.
+/* ProcessLens design tokens.
    Categorical palette validated with the dataviz six-checks script (dark mode):
    #4C86E8 #17A88C #BD8226 #B06FE0 — fixed order, never cycled. */
 @theme {

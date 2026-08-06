@@ -449,12 +449,40 @@ def artifact_opportunities(df, case):
 
 def artifact_worst_cases(df, case):
     """Highest-impact deviating cases, each with its full trace for evidence
-    traversal in the UI (case -> its events -> the flag it tripped)."""
-    dev = case[case["deviation"]].copy()
-    dev["impact"] = dev["net_worth"].fillna(0) * (dev["cycle_days"].fillna(0) + 1)
-    top = dev.sort_values("impact", ascending=False).head(40)
+    traversal in the UI (case -> its events -> the flag it tripped).
+
+    Sampled per flag rather than globally. A single global top-N is dominated by
+    high-spend, high-cycle cases, which starved `no_payment` completely: open
+    items clear fast (34d median vs 85-110d for the other flags), so none ever
+    ranked and the "never cleared" opportunity drill-down was always empty.
+    Each flag now contributes its own top slice, so every theme has evidence.
+    """
+    # PER_FLAG matches the drawer's 12-row cap, so each theme can fill it.
+    PER_FLAG, TOTAL = 12, 60
     flag_cols = ["no_payment", "payment_block", "cancellation", "repeat_invoice",
                  "price_qty_change"]
+    dev = case[case["deviation"]].copy()
+    dev["impact"] = dev["net_worth"].fillna(0) * (dev["cycle_days"].fillna(0) + 1)
+    dev = dev.sort_values("impact", ascending=False)
+
+    picked, seen = [], set()
+
+    def take(cid):
+        if cid not in seen:
+            seen.add(cid)
+            picked.append(cid)
+
+    for f in flag_cols:
+        for cid in dev.index[dev[f].to_numpy()][:PER_FLAG]:
+            take(cid)
+    # Cases usually trip several flags, so the union lands short of TOTAL —
+    # top up with the overall leaders so the sample still reads worst-first.
+    for cid in dev.index:
+        if len(picked) >= TOTAL:
+            break
+        take(cid)
+
+    top = dev.loc[picked].sort_values("impact", ascending=False)
     rows = []
     for cid, x in top.iterrows():
         rows.append({

@@ -21,7 +21,9 @@ export function Opportunities() {
   if (!A) return null;
   const ops = A.opportunities.ranked;
   const maxScore = Math.max(...ops.map(o => o.impact_score), 1);
-  const cases = theme ? A.worst_cases.cases.filter(THEME_FLAG[theme] ?? (() => true)).slice(0, 12) : [];
+  // An unmapped theme shows nothing rather than every case — falling back to
+  // "match all" would silently present unrelated cases as that theme's evidence.
+  const cases = theme ? A.worst_cases.cases.filter(THEME_FLAG[theme] ?? (() => false)).slice(0, 12) : [];
 
   return (
     <div>

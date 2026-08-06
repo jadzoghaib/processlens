@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 import { DataProvider, useStore } from './lib/data';
 import { CategoryFilter } from './components/ui';
 import { Overview } from './sections/Overview';
@@ -17,6 +18,10 @@ const SECTIONS = [
 
 function Shell() {
   const { A, error, section, go } = useStore();
+  // The full-height grid means the window itself never scrolls — this pane does.
+  // Declared above the early returns so the hook order stays unconditional.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [section]);
 
   if (error) return (
     <div className="h-full grid place-items-center text-ink2 text-sm p-8 text-center">
@@ -60,7 +65,7 @@ function Shell() {
         </div>
       </aside>
 
-      <div className="overflow-y-auto">
+      <div ref={scroller} className="overflow-y-auto">
         <header className="sticky top-0 z-20 bg-bg/90 backdrop-blur border-b border-line px-7 py-3 flex items-center gap-4 flex-wrap">
           <span className="text-[10px] uppercase tracking-[1.6px] text-ink3">Cross-filter</span>
           <CategoryFilter />

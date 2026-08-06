@@ -1,12 +1,12 @@
 {
-  "name": "processlens-studio",
+  "name": "processlens",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b --noEmit false || vite build",
-    "build:site": "vite build --outDir ../docs --emptyOutDir",
+    "build": "tsc --noEmit && vite build",
+    "build:site": "tsc --noEmit && vite build --outDir ../docs --emptyOutDir",
     "preview": "vite preview"
   },
   "dependencies": {
