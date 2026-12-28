@@ -7,7 +7,7 @@ export function Compliance() {
   const { A, cat } = useStore();
   if (!A) return null;
   const c = A.compliance;
-  const dev = c.active_deviations.map(d => ({ ...d, short: d.desc.length > 34 ? d.desc.slice(0, 32) + '…' : d.desc }));
+  const dev = c.active_deviations;
 
   return (
     <div>
@@ -32,7 +32,8 @@ export function Compliance() {
           ))}
           <p className="text-ink2 text-xs mt-3 leading-relaxed">
             A clean result is itself the finding: the ERP hard-enforces matching-type ordering — zero
-            out-of-sequence receipts or invoices across {n(A.overview.cases)} cases.
+            out-of-sequence receipts or invoices across the {n(c.enforced_controls.reduce((s, x) => s + x.eligible_cases, 0))} cases
+            the rules apply to.
           </p>
         </Card>
 
@@ -48,7 +49,7 @@ export function Compliance() {
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={dev} layout="vertical" margin={{ left: 8, right: 28 }}>
               <XAxis type="number" hide />
-              <YAxis type="category" dataKey="short" width={190} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="desc" width={190} tickLine={false} axisLine={false} />
               <Tooltip cursor={{ fill: '#ffffff08' }} content={<Tip render={p => {
                 const row = p[0]?.payload as { desc?: string; cases?: number; share?: number; spend_exposed_eur?: number | null; median_cycle_days?: number | null } | undefined;
                 return (<><b>{row?.desc}</b>
@@ -60,6 +61,11 @@ export function Compliance() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          <p className="text-ink2 text-xs mt-3 leading-relaxed">
+            {n(c.unpaid.cases)} invoices have no payment when the log ends on {c.unpaid.log_end}. Most were booked
+            shortly before. Only the {n(c.unpaid.overdue)} older than {n(c.unpaid.overdue_after_days)} days count here:
+            95% of the paid invoices were cleared faster than that.
+          </p>
         </Card>
       </div>
 
