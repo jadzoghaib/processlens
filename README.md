@@ -39,6 +39,7 @@ All analytics are computed once in the ETL; the browser only renders. The repo i
 gh release download dataset-v1 -R jadzoghaib/processlens -D etl/data
 #   or the raw CSV: https://data.4tu.nl/articles/dataset/BPI_Challenge_2019/12715853
 cd etl && uv sync && uv run python etl.py
+uv run --with pytest pytest    # checks the definitions on a small made-up log
 
 # app
 cd web
@@ -47,9 +48,9 @@ npm run dev          # local dev
 npm run build:site   # production build → ../docs (GitHub Pages)
 ```
 
-## Findings (unchanged from the analysis)
+## Findings
 
-Median order-to-pay **77 days** with the invoice→payment leg dominating (42d median, p90 97d) · matching-type controls at **100% conformance** across all eligible cases · **22% of cases** hit manual payment-block releases (€397M exposed) · worst vendor: 14,471 cases at 120-day median cycle and 55% rework · **13,881 distinct process variants** — an under-standardized process with clearly ranked levers.
+Median order-to-pay **77 days** with the invoice→payment leg dominating (42d median, p90 97d) · matching-type controls at **100% conformance** across all eligible cases · **22% of cases** hit manual payment-block releases (€397M exposed) · 28,031 invoices still open when the log ends, but only 1,145 of them overdue (older than 107 days, the p95 of paid invoices) · worst vendor: 14,471 cases at 120-day median cycle and 55% rework · **13,881 distinct process variants** — an under-standardized process with clearly ranked levers.
 
 Full metric definitions: [METHODOLOGY.md](METHODOLOGY.md)
 

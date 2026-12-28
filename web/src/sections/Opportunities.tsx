@@ -4,26 +4,16 @@ import { useStore } from '../lib/data';
 import { days, eur, n, pct, CAT_SHORT } from '../lib/fmt';
 import { Pill, SecHead } from '../components/ui';
 import { Drawer, Trace } from '../components/Drawer';
-import type { WorstCase } from '../types';
-
-const THEME_FLAG: Record<string, (c: WorstCase) => boolean> = {
-  'Payment blocks requiring manual release': c => c.flags.includes('payment_block'),
-  'Price / quantity changes after PO': c => c.flags.includes('price_qty_change'),
-  'Invoice cancellations & re-entry': c => c.flags.includes('cancellation'),
-  'Duplicate invoice receipts': c => c.flags.includes('repeat_invoice'),
-  'Received but never cleared (open invoices)': c => c.flags.includes('no_payment'),
-};
+import type { Opportunity } from '../types';
 
 export function Opportunities() {
   const { A } = useStore();
-  const [theme, setTheme] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Opportunity | null>(null);
   const [openCase, setOpenCase] = useState<string | null>(null);
   if (!A) return null;
   const ops = A.opportunities.ranked;
   const maxScore = Math.max(...ops.map(o => o.impact_score), 1);
-  // An unmapped theme shows nothing rather than every case — falling back to
-  // "match all" would silently present unrelated cases as that theme's evidence.
-  const cases = theme ? A.worst_cases.cases.filter(THEME_FLAG[theme] ?? (() => false)).slice(0, 12) : [];
+  const cases = theme ? A.worst_cases.cases.filter(c => c.flags.includes(theme.flag)).slice(0, 12) : [];
 
   return (
     <div>
@@ -36,7 +26,7 @@ export function Opportunities() {
       {ops.map((o, i) => (
         <motion.button key={o.theme}
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}
-          onClick={() => setTheme(o.theme)}
+          onClick={() => setTheme(o)}
           className="block w-full text-left bg-panel border border-line rounded-xl p-4 mb-3 cursor-pointer hover:bg-panel2 transition-colors border-l-[3px] border-l-warn">
           <div className="flex items-baseline justify-between gap-3">
             <div className="font-semibold text-sm">{o.theme}</div>
@@ -65,7 +55,7 @@ export function Opportunities() {
         automated action flows.
       </p>
 
-      <Drawer open={!!theme} title={theme ?? ''} onClose={() => { setTheme(null); setOpenCase(null); }}>
+      <Drawer open={!!theme} title={theme?.theme ?? ''} onClose={() => { setTheme(null); setOpenCase(null); }}>
         <p className="text-ink2 text-xs mb-4">
           Highest-impact cases (spend × cycle) exhibiting this pattern. Click a case to expand its full event trace.
         </p>

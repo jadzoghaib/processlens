@@ -16,6 +16,8 @@ export function Performance() {
   const t = cat ? A.throughput.by_category[cat] : A.throughput.overall;
   const scope = cat ? CAT_SHORT[cat] : 'all matching types';
   const maxMed = Math.max(...SEGS.map(([k]) => t[k].median ?? 0), 1);
+  const [longest, longestLabel] = [...SEGS].sort((a, b) => (t[b[0]].median ?? 0) - (t[a[0]].median ?? 0))[0];
+  const after = A.throughput.by_category['3-way match, invoice after GR'];
 
   // grouped comparison across categories (categorical palette, legend required)
   const compare = SEGS.map(([k, label]) => {
@@ -27,8 +29,10 @@ export function Performance() {
   return (
     <div>
       <SecHead title="Performance & throughput">
-        Where the {days(t.po_to_pay.median)} median order-to-pay time goes for <b>{scope}</b>. The
-        invoice-to-payment leg dominates everywhere — the classic accounts-payable bottleneck the challenge asks about.
+        {t.po_to_pay.n > 0
+          ? <>Where the {days(t.po_to_pay.median)} median order-to-pay time goes for <b>{scope}</b>. The longest
+              hand-off is <b>{longestLabel}</b>, with a median of {days(t[longest].median)}.</>
+          : <><b>{scope}</b> items have no invoice or payment in this log, so only the wait for the goods can be measured.</>}
       </SecHead>
 
       <Card title="Order-to-pay, decomposed" hint="median days per hand-off · bar length ∝ median">
@@ -61,6 +65,12 @@ export function Performance() {
             <div className="font-mono text-[11px] text-ink2">p90 {days(t.po_to_pay.p90)} · n={n(t.po_to_pay.n)}</div>
           </div>
         </div>
+        {t.invoice_first > 0 && (
+          <p className="text-ink2 text-xs mt-3">
+            Goods receipt → Invoice covers the cases where the goods came first. In {n(t.invoice_first)} other cases the
+            invoice came before the goods.
+          </p>
+        )}
       </Card>
 
       <Card title="Median hand-off by matching type" hint="grouped comparison · one axis, days"
@@ -93,8 +103,9 @@ export function Performance() {
           </BarChart>
         </ResponsiveContainer>
         <p className="text-ink2 text-xs mt-2">
-          The invoice→payment leg is the largest and most variable in every matching type — the highest-leverage
-          place to compress working-capital cycle time. Active filter dims the other series rather than repainting them.
+          Invoice → payment is the longest hand-off overall ({days(A.throughput.overall.ir_to_pay.median)} median) and the best place
+          to shorten the cycle. For 3-way items with the invoice after the receipt, the wait for the invoice takes as long
+          ({days(after?.gr_to_ir.median)} against {days(after?.ir_to_pay.median)}). An active filter dims the other series.
         </p>
       </Card>
     </div>

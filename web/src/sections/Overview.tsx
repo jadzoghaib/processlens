@@ -23,7 +23,7 @@ export function Overview() {
         <Kpi value={o.cases} label="Cases (PO items)" sub={`${n(o.documents)} documents`} format={v => n(v)} />
         <Kpi value={o.events} label="Events" sub={`${o.activities} activity types`} format={v => n(v)} />
         <Kpi value={o.spend_total_eur} label="Spend observed" sub="cumulative net worth" format={v => '€' + abbr(v)} />
-        <Kpi value={o.median_cycle_days} label="Median cycle" sub="PO item → last event" tone="warn" format={v => d1(v) + ' d'} />
+        <Kpi value={o.median_cycle_days} label="Median cycle" sub="first → last event" tone="warn" format={v => d1(v) + ' d'} />
         <Kpi value={o.rework_rate} label="Rework rate" sub="cancel · change · block" tone="bad" format={v => d1(v) + '%'} />
         <Kpi value={o.vendors} label="Vendors" sub="4 subsidiaries" format={v => n(v)} />
       </div>
@@ -78,7 +78,8 @@ export function Overview() {
         <p className="text-ink2 text-xs leading-relaxed">
           The published log is time-anonymized: a handful of <code className="font-mono text-ink">Vendor creates invoice</code> events
           carry placeholder years (1948, 1993, 2001, 2020). Real activity sits in 2018–2019. Duration metrics are computed
-          only within that window, so a single placeholder event never reports a 70-year cycle time. Full definitions in the
+          only within that window, so a single placeholder event never reports a 70-year cycle time. The same activity has no time of day:
+          all its events are stamped 23:59, so waits before and after it are only right to the day. Full definitions in the
           repo's METHODOLOGY.
         </p>
       </Card>

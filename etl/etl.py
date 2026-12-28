@@ -268,8 +268,12 @@ def artifact_throughput(df, case):
         return {seg: pct_summary(frame[seg])
                 for seg in ["po_to_gr", "gr_to_ir", "ir_to_pay", "po_to_pay"]}
 
-    out = {"overall": block(ms),
-           "by_category": {cat: block(grp) for cat, grp in ms.groupby(CAT)}}
+    def block_with_order(frame):
+        # The median wait for the invoice only covers cases where the goods came first
+        return {**block(frame), "invoice_first": int((frame[IR] < frame[GR]).sum())}
+
+    out = {"overall": block_with_order(ms),
+           "by_category": {cat: block_with_order(grp) for cat, grp in ms.groupby(CAT)}}
     dump("throughput", out)
     return ms
 
@@ -318,13 +322,26 @@ def artifact_compliance(df, case, ms):
         })
 
     # --- Active deviations: patterns that actually occur and cost money. ---
+    count = lambda act: trace.apply(lambda t: t.count(act))
+    invoices = count(IR) - count("Cancel Invoice Receipt")
+    receipts = count(GR) - count("Cancel Goods Receipt")
     flags = pd.DataFrame(index=c.index)
+    # The log stops in January 2019, so an invoice without a payment is usually just
+    # not due yet. It counts as overdue once it is older, at the last payment in the
+    # log, than 95% of the paid invoices were.
+    log_end = df.loc[(df[ACT] == PAY) & df[TS].between(WIN_LO, WIN_HI), TS].max()
+    last_invoice = df[df[ACT] == IR].groupby(CASE)[TS].max().reindex(c.index)
+    overdue_after = ms["ir_to_pay"].quantile(0.95)
     needs_pay = is_3way_after | is_3way_before | is_2way
-    flags["no_payment"] = needs_pay & has(IR) & ~has(PAY)
+    unpaid = needs_pay & (invoices > 0) & ~has(PAY)
+    age_days = (log_end - last_invoice).dt.total_seconds() / 86400
+    flags["no_payment"] = unpaid & (age_days > overdue_after)
     flags["payment_block"] = trace.apply(lambda t: "Remove Payment Block" in t)
     flags["cancellation"] = trace.apply(
         lambda t: any(a.startswith("Cancel") for a in t))
-    flags["repeat_invoice"] = c["repeat_ir"]
+    # Several invoices are normal when the goods arrive in parts, and after a
+    # cancellation. 2-way items have no goods receipt to compare with.
+    flags["repeat_invoice"] = ~is_2way & (invoices > 1) & (invoices > receipts)
     flags["price_qty_change"] = trace.apply(
         lambda t: "Change Price" in t or "Change Quantity" in t)
 
@@ -335,10 +352,10 @@ def artifact_compliance(df, case, ms):
     c["deviation"] = flags.any(axis=1)
 
     flag_defs = {
-        "no_payment": "Invoice received but never cleared (open item)",
+        "no_payment": f"Invoice still unpaid after {overdue_after:.0f} days",
         "payment_block": "Payment block had to be manually removed",
         "cancellation": "A goods-receipt / invoice step was cancelled",
-        "repeat_invoice": "Invoice receipt recorded more than once",
+        "repeat_invoice": "More invoices than goods receipts",
         "price_qty_change": "Price or quantity changed after the PO",
     }
     summary = []
@@ -365,6 +382,10 @@ def artifact_compliance(df, case, ms):
         "enforced_controls": control_rows,
         "active_deviations": summary,
         "by_category": by_cat,
+        "unpaid": {
+            "cases": int(unpaid.sum()), "overdue": int(flags["no_payment"].sum()),
+            "overdue_after_days": r(overdue_after, 0), "log_end": f"{log_end:%Y-%m-%d}",
+        },
         "deviation_rate_overall": r(c["deviation"].mean() * 100, 2),
     })
     return c
@@ -415,11 +436,12 @@ def artifact_segmentation(df, case):
 def artifact_opportunities(df, case):
     """Rank improvement themes by an impact score that blends how many cases are
     affected, how slow/deviant they are, and the spend exposed. Deliberately
-    transparent — the score components ship with each row."""
+    transparent — the score components ship with each row. Every theme is one of the
+    deviation flags, so its figures and the cases shown behind it always match."""
     ops = []
 
-    def opp(name, sel, lever):
-        sel = sel.dropna(subset=["net_worth"])
+    def opp(name, flag, lever):
+        sel = case[case[flag]].dropna(subset=["net_worth"])
         n = int(sel.shape[0])
         if n == 0:
             return
@@ -429,32 +451,22 @@ def artifact_opportunities(df, case):
         # impact: normalized volume × excess-delay × log-spend
         score = (n / len(case)) * (1 + excess) * np.log10(max(spend, 10))
         ops.append({
-            "theme": name, "lever": lever, "cases": n,
+            "theme": name, "flag": flag, "lever": lever, "cases": n,
             "share": r(n / len(case) * 100, 2),
             "excess_cycle_days": r(excess),
             "spend_exposed_eur": r(spend, 0),
             "impact_score": r(score, 2),
         })
 
-    opp("Invoice-before-goods-receipt on 3-way items",
-        case[(case[CAT] == "3-way match, invoice after GR") &
-             case["trace"].apply(lambda t: IR in t and GR in t and t.index(IR) < t.index(GR))],
-        "Enforce GR-before-invoice posting; hold invoices until receipt is booked")
-    opp("Payment blocks requiring manual release",
-        case[case["trace"].apply(lambda t: "Remove Payment Block" in t)],
+    opp("Payment blocks requiring manual release", "payment_block",
         "Root-cause the block reasons (price/quantity mismatch) upstream at PO")
-    opp("Invoice cancellations & re-entry",
-        case[case["trace"].apply(lambda t: "Cancel Invoice Receipt" in t)],
-        "Improve invoice data quality / vendor master to cut re-keying")
-    opp("Duplicate invoice receipts",
-        case[case["repeat_ir"]],
-        "Add duplicate-invoice detection before posting")
-    opp("Received but never cleared (open invoices)",
-        case[case["trace"].apply(lambda t: IR in t and PAY not in t)],
+    opp("Cancelled receipts and invoices", "cancellation",
+        "Improve receipt and invoice data quality to cut re-keying")
+    opp("More invoices than goods receipts", "repeat_invoice",
+        "Check these for duplicate invoices, and add a duplicate check before posting")
+    opp("Overdue unpaid invoices", "no_payment",
         "Chase aged open invoices; tighten clearing SLA")
-    opp("Price / quantity changes after PO",
-        case[case["trace"].apply(
-            lambda t: "Change Price" in t or "Change Quantity" in t)],
+    opp("Price / quantity changes after PO", "price_qty_change",
         "Tighten PO accuracy to avoid downstream amendments")
 
     ops.sort(key=lambda x: x["impact_score"], reverse=True)
@@ -465,11 +477,8 @@ def artifact_worst_cases(df, case):
     """Highest-impact deviating cases, each with its full trace for evidence
     traversal in the UI (case -> its events -> the flag it tripped).
 
-    Sampled per flag rather than globally. A single global top-N is dominated by
-    high-spend, high-cycle cases, which starved `no_payment` completely: open
-    items clear fast (34d median vs 85-110d for the other flags), so none ever
-    ranked and the "never cleared" opportunity drill-down was always empty.
-    Each flag now contributes its own top slice, so every theme has evidence.
+    Sampled per flag rather than globally, so that every theme has evidence: a
+    single global top-N is dominated by a few high-spend, high-cycle flags.
     """
     # PER_FLAG matches the drawer's 12-row cap, so each theme can fill it.
     PER_FLAG, TOTAL = 12, 60
